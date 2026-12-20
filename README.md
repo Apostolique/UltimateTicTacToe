@@ -9,9 +9,9 @@ Ultimate tic-tac-toe implementation in MonoGame and KNI, with online multiplayer
 | --- | --- | --- |
 | `DesktopGL` | MonoGame | Windows, macOS, Linux. This is the one the release workflow ships. |
 | `WindowsDX` | MonoGame | Windows only. |
-| `DesktopGL.KNI` | KNI | Same desktops, useful to debug KNI without a browser in the way. |
+| `WebGL2` | MonoGame | Runs in the browser, and it's what goes to itch.io as an HTML5 build. |
+| `DesktopGL.KNI` | KNI | Same desktops as `DesktopGL`. |
 | `WindowsDX.KNI` | KNI | Windows only. |
-| `BlazorGL.KNI` | KNI | Runs in the browser, and it's what goes to itch.io as an HTML5 build. |
 
 `Server/` is the relay that puts two players together. See [its readme](Server/README.md).
 
@@ -43,7 +43,7 @@ dotnet restore Platforms/DesktopGL
 dotnet restore Platforms/WindowsDX
 dotnet restore Platforms/DesktopGL.KNI
 dotnet restore Platforms/WindowsDX.KNI
-dotnet restore Platforms/BlazorGL.KNI
+dotnet restore Platforms/WebGL2
 ```
 
 ## Run
@@ -55,10 +55,16 @@ dotnet run --project Platforms/DesktopGL.KNI
 dotnet run --project Platforms/WindowsDX.KNI
 ```
 
-The browser build serves itself:
+The browser build runs on MonoGame's WebGL2 platform, which is still a preview. It needs the WebAssembly build tools:
 
 ```
-dotnet run --project Platforms/BlazorGL.KNI
+dotnet workload install wasm-tools
+```
+
+Test it against published output rather than `dotnet run`. The font is linked in as a static web asset, which only lands in `wwwroot` on publish, so `dotnet run` serves it empty and the game dies while loading. Publish it and serve `artifacts/web/wwwroot` with any static file server:
+
+```
+dotnet publish Platforms/WebGL2 -c Release --output artifacts/web
 ```
 
 ## Debug
@@ -94,7 +100,7 @@ The web build lands in `artifacts/web/wwwroot`, with the `index.html` at its roo
 folder is what you upload to itch.io:
 
 ```
-dotnet publish Platforms/BlazorGL.KNI -c Release --output artifacts/web
+dotnet publish Platforms/WebGL2 -c Release --output artifacts/web
 ```
 
 Pushing a `v*` tag builds all four and sends them to itch.io on the `windows`, `osx`,

@@ -51,12 +51,6 @@
             "cwd": "${workspaceFolder}/Platforms/WindowsDX.KNI",
             "console": "internalConsole",
             "stopAtEntry": false
-        },
-        {
-            "name": "Run BlazorGL.KNI platform (browser)",
-            "type": "blazorwasm",
-            "request": "launch",
-            "cwd": "${workspaceFolder}/Platforms/BlazorGL.KNI"
         }
     ]
 }

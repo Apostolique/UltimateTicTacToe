@@ -42,12 +42,12 @@
             "problemMatcher": "$msCompile"
         },
         {
-            "label": "buildBlazorGL",
+            "label": "buildWebGL2",
             "command": "dotnet",
             "type": "process",
             "args": [
                 "build",
-                "${workspaceFolder}/Platforms/BlazorGL.KNI/BlazorGL.csproj"
+                "${workspaceFolder}/Platforms/WebGL2/WebGL2.csproj"
             ],
             "problemMatcher": "$msCompile"
         },
@@ -81,22 +81,11 @@
             "type": "process",
             "args": [
                 "publish",
-                "${workspaceFolder}/Platforms/BlazorGL.KNI/BlazorGL.csproj",
+                "${workspaceFolder}/Platforms/WebGL2/WebGL2.csproj",
                 "-c",
                 "Release",
                 "--output",
                 "${workspaceFolder}/artifacts/web"
-            ],
-            "problemMatcher": "$msCompile"
-        },
-        {
-            "label": "runWeb",
-            "command": "dotnet",
-            "type": "process",
-            "args": [
-                "run",
-                "--project",
-                "${workspaceFolder}/Platforms/BlazorGL.KNI/BlazorGL.csproj"
             ],
             "problemMatcher": "$msCompile"
         },

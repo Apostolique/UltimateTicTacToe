@@ -183,7 +183,7 @@ def main():
                 "Platforms/WindowsDX/Icon.ico",
                 "Platforms/DesktopGL.KNI/Icon.ico",
                 "Platforms/WindowsDX.KNI/Icon.ico",
-                "Platforms/BlazorGL.KNI/wwwroot/favicon.ico"):
+                "Platforms/WebGL2/wwwroot/favicon.ico"):
         print(f"{rel:52} {write_ico(ROOT / rel, sizes, ico_wanted):>8} bytes")
 
     icns_out = ROOT / "Platforms/DesktopGL/Icon.icns"

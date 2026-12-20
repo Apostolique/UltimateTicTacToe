@@ -36,17 +36,17 @@ namespace GameProject {
         /// The cell the last play landed on, as macro * 9 + micro, or -1 on a fresh board.
         int _seenLast = -1;
 
-        readonly ITween<float>[] _cellPop = new ITween<float>[81];
-        readonly ITween<float>[] _macroPop = new ITween<float>[9];
-        readonly ITween<float>[] _macroGlow = new ITween<float>[9];
-        ITween<float> _winnerPop = Fixed(0f);
-        ITween<float> _bannerPop = Fixed(0f);
-        ITween<float> _lastPop = Fixed(0f);
+        readonly TweenPlayer<float>[] _cellPop = new TweenPlayer<float>[81];
+        readonly TweenPlayer<float>[] _macroPop = new TweenPlayer<float>[9];
+        readonly TweenPlayer<float>[] _macroGlow = new TweenPlayer<float>[9];
+        TweenPlayer<float> _winnerPop = Fixed(0f);
+        TweenPlayer<float> _bannerPop = Fixed(0f);
+        TweenPlayer<float> _lastPop = Fixed(0f);
 
         (int Macro, int Micro)? _cursorCell;
         Vector2 _cursorTarget;
-        ITween<Vector2> _cursorXY = new WaitTween<Vector2>(Vector2.Zero, 0);
-        ITween<float> _cursorPop = Fixed(0f);
+        TweenPlayer<Vector2> _cursorXY = new WaitTween<Vector2>(Vector2.Zero, 0).Play();
+        TweenPlayer<float> _cursorPop = Fixed(0f);
         Mark _cursorMark = Mark.X;
 
         public BoardView() {
@@ -58,14 +58,14 @@ namespace GameProject {
             }
         }
 
-        static ITween<float> Fixed(float value) => new FloatTween(value, value, 1, Easing.Linear);
+        static TweenPlayer<float> Fixed(float value) => new WaitTween<float>(value, 0).Play();
 
         /// <summary>A mark landing, big enough to read as a thump. Delayed so a macro win
         /// lands after the mark that caused it.</summary>
-        static ITween<float> PopIn(long delay, long duration) =>
-            new WaitTween<float>(0f, delay).To(1f, duration, Easing.ElasticOut);
-        static ITween<float> FadeOut(float from) =>
-            new FloatTween(from, 0f, 180, Easing.CubeIn);
+        static TweenPlayer<float> PopIn(double delay, double duration) =>
+            new WaitTween<float>(0f, delay).To(1f, duration, Easing.ElasticOut).Play();
+        static TweenPlayer<float> FadeOut(float from) =>
+            new FloatTween(from, 0f, 180, Easing.CubeIn).Play();
 
         public void Sync(Board board) {
             for (int macro = 0; macro < 9; macro++) {
@@ -89,7 +89,7 @@ namespace GameProject {
                 bool playable = board.IsPlayable(macro);
                 if (playable != _seenPlayable[macro]) {
                     _seenPlayable[macro] = playable;
-                    _macroGlow[macro] = new FloatTween(_macroGlow[macro].Value, playable ? 1f : 0f, 260, Easing.CircInOut);
+                    _macroGlow[macro] = new FloatTween(_macroGlow[macro].Value, playable ? 1f : 0f, 260, Easing.CircInOut).Play();
                 }
             }
 
@@ -101,7 +101,7 @@ namespace GameProject {
                 // moves its highlight, since two lit cells would both look like the last move.
                 _lastPop = last < 0
                     ? FadeOut(_lastPop.Value)
-                    : new WaitTween<float>(0f, 160).To(1f, 320, Easing.CubeOut);
+                    : new WaitTween<float>(0f, 160).To(1f, 320, Easing.CubeOut).Play();
             }
 
             if (board.Winner != _seenWinner) {
@@ -114,7 +114,7 @@ namespace GameProject {
                 // A win waits for the big mark to land before the banner covers it up. This
                 // one drives an alpha, so it eases instead of overshooting like the marks do.
                 _bannerPop = board.IsOver
-                    ? new WaitTween<float>(0f, board.Winner == Mark.None ? 260 : 1000).To(1f, 420, Easing.CubeOut)
+                    ? new WaitTween<float>(0f, board.Winner == Mark.None ? 260 : 1000).To(1f, 420, Easing.CubeOut).Play()
                     : FadeOut(_bannerPop.Value);
             }
         }
@@ -124,7 +124,7 @@ namespace GameProject {
             if (cell == null) {
                 if (_cursorCell != null) {
                     _cursorCell = null;
-                    _cursorPop = new FloatTween(_cursorPop.Value, 0f, 240, Easing.BackIn);
+                    _cursorPop = new FloatTween(_cursorPop.Value, 0f, 240, Easing.BackIn).Play();
                 }
                 return;
             }
@@ -135,12 +135,12 @@ namespace GameProject {
             if (_cursorCell == null) {
                 // Coming back before the fade finished slides over instead of teleporting.
                 _cursorXY = _cursorPop.Value > 0.01f
-                    ? new Vector2Tween(_cursorXY.Value, target, 260, Easing.CubeOut)
-                    : new WaitTween<Vector2>(target, 0);
-                _cursorPop = new FloatTween(_cursorPop.Value, 1f, 520, Easing.ElasticOut);
+                    ? new Vector2Tween(_cursorXY.Value, target, 260, Easing.CubeOut).Play()
+                    : new WaitTween<Vector2>(target, 0).Play();
+                _cursorPop = new FloatTween(_cursorPop.Value, 1f, 520, Easing.ElasticOut).Play();
             } else if (Vector2.DistanceSquared(_cursorTarget, target) > 0.01f) {
                 // Comparing against the target rather than the cell index also catches a resize.
-                _cursorXY = new Vector2Tween(_cursorXY.Value, target, 260, Easing.CubeOut);
+                _cursorXY = new Vector2Tween(_cursorXY.Value, target, 260, Easing.CubeOut).Play();
             }
 
             _cursorCell = cell;
@@ -198,7 +198,7 @@ namespace GameProject {
 
             // Offset is in periods, not world units, so the phase is the whole of it. Counting
             // the dashes instead of sizing them keeps them from popping when the window resizes.
-            float phase = (float)(TweenHelper.TotalMS % (long)AntPeriodMs) / AntPeriodMs;
+            float phase = (float)(TweenHelper.TotalMS % AntPeriodMs / AntPeriodMs);
             var dash = DashStyle.FromCount(AntCount, 0.55f, -phase, DashCap.Round);
 
             sb.BorderRectangle(origin, size, tint * glow, OutlineThickness * layout.Unit, 14f * layout.Unit, dash: dash);

@@ -23,12 +23,6 @@ namespace GameProject {
         /// under it rather than being magnified.
         public static float UiScale = 1f;
 
-        /// <summary>Back buffer the browser host wants, in device pixels. Null everywhere else.</summary>
-        /// KNI resizes the canvas back to the CSS size whenever the window changes, so the back
-        /// buffer has to be put back alongside it or the two disagree and the game draws into a
-        /// corner of its own canvas.
-        public static Point? BackBuffer;
-
         /// <summary>How much of the viewport a soft keyboard hasn't covered, in game units.
         /// Null everywhere the host has no way to know.</summary>
         /// A phone keyboard takes the bottom of the page without shrinking it, so the canvas
@@ -55,7 +49,7 @@ namespace GameProject {
             IsMouseVisible = true;
             Content.RootDirectory = "Content";
 
-#if BLAZORGL
+#if BROWSER
             // No writable app directory in the browser, so the built in relay address stands.
             Settings = new Settings();
 #else
@@ -64,11 +58,11 @@ namespace GameProject {
         }
 
         protected override void Initialize() {
+#if !BROWSER
             Window.AllowUserResizing = true;
 
-#if !BLAZORGL
-            // The canvas is already the size the page made it, and forcing a back buffer over
-            // that just draws the game into a corner of it.
+            // The page sizes the canvas in the browser, in device pixels, and forcing a back
+            // buffer over that just draws the game into a corner of it.
             _graphics.PreferredBackBufferWidth = 800;
             _graphics.PreferredBackBufferHeight = 860;
             _graphics.ApplyChanges();
@@ -81,6 +75,9 @@ namespace GameProject {
             _sb = new ShapeBatch(GraphicsDevice);
 
             InputHelper.Setup(this);
+#if BROWSER
+            InputHelper.Setup(new BrowserInput(this));
+#endif
 
             using (var ttf = TitleContainer.OpenStream($"{Content.RootDirectory}/source-code-pro-medium.ttf")) {
                 _font = new ShapeFont(ttf);
@@ -88,25 +85,24 @@ namespace GameProject {
         }
 
         protected override void Update(GameTime gameTime) {
+#if BROWSER
+            // A rotation or a browser zoom moves both, so they're read every frame.
+            UiScale = Math.Clamp((float)BrowserHost.UiScale(), 1f, 8f);
+            VisibleHeight = (float)BrowserHost.VisibleHeight();
+#endif
+
             InputHelper.UpdateSetup(gameTime);
             TweenHelper.UpdateSetup(gameTime);
 
             Net.PollEvents();
 
-            if (BackBuffer is Point target && target.X > 0 && target.Y > 0 &&
-                (_graphics.PreferredBackBufferWidth != target.X || _graphics.PreferredBackBufferHeight != target.Y)) {
-                _graphics.PreferredBackBufferWidth = target.X;
-                _graphics.PreferredBackBufferHeight = target.Y;
-                _graphics.ApplyChanges();
-            }
-
             float width = GraphicsDevice.Viewport.Width / UiScale;
             float height = GraphicsDevice.Viewport.Height / UiScale;
             var layout = BoardLayout.Fit(width, height);
 
-            // No division here. The canvas is denser than its own css size, and KNI reports both
-            // the mouse and touch against that css size, so a pointer already arrives in the
-            // units the layout works in.
+            // No division here. The canvas is denser than its own CSS size, and the browser's
+            // input source hands the mouse and touch over in CSS pixels, so a pointer already
+            // arrives in the units the layout works in.
             Vector2 mouse = Pointer.Position;
             bool clicked = _playerClick.Pressed();
 

@@ -135,9 +135,8 @@ namespace GameProject {
         void ReadTyping() {
             if (Net.Status != Net.Mode.Offline) return;
 
-            // A focused field is the only thing that says what's in it. The key events are
-            // still coming, since KNI listens on the window and so sees everything the input
-            // does, and taking both would type every character twice.
+            // A focused field is the only thing that says what's in it. Any key events that still
+            // come through would type every character twice.
             if (TextEntry.Focused) {
                 _typed.Clear();
                 foreach (char c in TextEntry.Text) Append(c);
@@ -354,7 +353,7 @@ namespace GameProject {
         /// Padded out to its longest form. The font is monospaced, so the line keeps one width
         /// and the wrap can't reflow it four times a second.
         static string Dots() {
-            long step = TweenHelper.TotalMS / 400 % 4;
+            long step = (long)TweenHelper.TotalMS / 400 % 4;
             return new string('.', (int)step).PadRight(3);
         }
 

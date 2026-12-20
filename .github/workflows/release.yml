@@ -9,7 +9,7 @@ env:
   ITCH_USER_NAME: apos
   ITCH_GAME_NAME: ultimatetictactoe
   DESKTOP_PATH: Platforms/DesktopGL
-  WEB_PATH: Platforms/BlazorGL.KNI
+  WEB_PATH: Platforms/WebGL2
 
 jobs:
   windows-linux-web:
@@ -21,10 +21,12 @@ jobs:
     - name: Setup .NET
       uses: actions/setup-dotnet@v4
       with:
-        # The desktop builds target net10.0; the KNI web build targets net8.0.
-        dotnet-version: |
-          8.0.x
-          10.0.x
+        dotnet-version: '10.0.x'
+    # The web build compiles MonoGame's native runtime into its WebAssembly module. The
+    # runner image can carry a newer SDK than the project targets, and the workload's name
+    # depends on that pairing, so the project says what it needs.
+    - name: Install WebAssembly build tools
+      run: dotnet workload restore ${{ env.WEB_PATH }}/WebGL2.csproj
     - name: Get version from tag
       run: echo "TAGVERSION=${GITHUB_REF_NAME:1}" >> $GITHUB_ENV
     - name: Build Windows

@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ultimate Tic-Tac-Toe</title>
+    <link rel="icon" href="./favicon.ico">
+    <style>
+        html,
+        body {
+            margin: 0;
+            background: #111827;
+            overscroll-behavior: none;
+        }
+
+        /* `vh` is the viewport with the browser's own bars hidden, so on a phone that isn't in
+           fullscreen the bottom of the canvas would end up behind them. `dvh` is the part
+           actually on screen. Second, so the pair before it stays the fallback for a browser
+           that doesn't know it. */
+        #monogame-host {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            width: 100dvw;
+            height: 100dvh;
+            overflow: hidden;
+        }
+
+        #canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border: 0;
+            outline: none;
+            background: #111827;
+            touch-action: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #loading,
+        #error {
+            position: absolute;
+            z-index: 1;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #111827;
+            color: #d4d4d8;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            text-align: center;
+        }
+
+        #loading {
+            pointer-events: none;
+            opacity: 1;
+            transition: opacity 250ms ease-out;
+        }
+
+        #error[hidden] {
+            display: none;
+        }
+
+        .loading-made { font-size: 0.85em; }
+        .loading-made img { display: block; width: 9em; margin: 0.5em auto 0; }
+        .loading-text { margin-top: 0.5em; font-size: 1.8em; }
+
+        #error-message { max-width: 32em; margin: 1em; }
+        #error a { color: #d4d4d8; }
+
+        /* The join code's real field, parked over the one the game draws. A canvas isn't
+           focusable, so this is the thing a phone raises its keyboard for. The form is here for
+           the go key: submitting is what tells the game to join.
+
+           Invisible by being transparent rather than by `opacity: 0` or a spot off screen. An
+           off screen field is what iOS scrolls to when the keyboard covers it, and a field with
+           no opacity is one some browsers decline to focus. `pointer-events: none` so the tap
+           still reaches the canvas, and 16px so iOS doesn't zoom the page on focus. */
+        #uttt-text-entry-form {
+            display: none;
+            position: fixed;
+            z-index: 2;
+            margin: 0;
+            padding: 0;
+            pointer-events: none;
+        }
+
+        #uttt-text-entry {
+            width: 100%;
+            height: 100%;
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            outline: 0;
+            background: transparent;
+            color: transparent;
+            caret-color: transparent;
+            font-size: 16px;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <main id="monogame-host">
+        <canvas id="canvas" aria-label="Ultimate Tic-Tac-Toe board"></canvas>
+        <section id="loading" aria-label="Loading">
+            <div>
+                <div class="loading-made">Made with<a href="https://monogame.net"><img src="mglogo.svg" alt="MonoGame"></a></div>
+                <div class="loading-text" role="status">loading...</div>
+            </div>
+        </section>
+        <section id="error" hidden role="alert">
+            <div>
+                <p id="error-message"></p>
+                <a href="">Reload</a>
+            </div>
+        </section>
+    </main>
+    <form id="uttt-text-entry-form">
+        <input id="uttt-text-entry" type="text" inputmode="text" enterkeyhint="go"
+               autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"
+               aria-label="Game code">
+    </form>
+    <noscript><p>Ultimate Tic-Tac-Toe requires JavaScript.</p></noscript>
+
+    <script>
+        // The host sizes the canvas's backing store in device pixels while the element stays
+        // sized in CSS pixels, so the board renders at the screen's real resolution instead of
+        // being magnified from a third of it on a phone. The game keeps laying out in CSS
+        // pixels and scales its view by this.
+        globalThis.utttUiScale = function () { return window.devicePixelRatio || 1; };
+
+        // How much of the canvas isn't behind the keyboard, in CSS pixels. A phone keyboard
+        // takes the bottom of the layout viewport without resizing it, so the canvas keeps its
+        // full height and anything centered in that height ends up underneath.
+        globalThis.utttVisibleHeight = function ()
+        {
+            var full = document.getElementById('canvas').clientHeight;
+            var vv = window.visualViewport;
+            if (!vv) return full;
+            // iOS scrolls the page to make room instead of only shrinking, so the offset is
+            // part of where the covered part starts.
+            return Math.min(vv.offsetTop + vv.height, full);
+        };
+
+        // The game owns what's in the code field and draws it. This keeps the real input
+        // holding the same string, so what the keyboard types lands somewhere the game can
+        // read it back from.
+        var utttTextEntryRect = null;
+        var utttTextEntrySubmitted = false;
+
+        function utttTextEntryInput() { return document.getElementById('uttt-text-entry'); }
+
+        globalThis.utttTextEntryShow = function (x, y, w, h, text, maxLength)
+        {
+            var form = document.getElementById('uttt-text-entry-form');
+            var input = utttTextEntryInput();
+            utttTextEntryRect = { x: x, y: y, w: w, h: h };
+            form.style.display = 'block';
+            form.style.left = x + 'px';
+            form.style.top = y + 'px';
+            form.style.width = w + 'px';
+            form.style.height = h + 'px';
+            input.maxLength = maxLength;
+            // The game strips whatever isn't in the relay's alphabet and upper cases the rest,
+            // and this is that coming back. Only on a real difference, since assigning moves
+            // the caret to the end.
+            if (input.value !== text) input.value = text;
+        };
+
+        globalThis.utttTextEntryHide = function ()
+        {
+            utttTextEntryRect = null;
+            var input = utttTextEntryInput();
+            input.blur();
+            input.value = '';
+            document.getElementById('uttt-text-entry-form').style.display = 'none';
+        };
+
+        // Two flags then the value verbatim: whether the field has focus, then whether the go
+        // key has been pressed since the last read.
+        globalThis.utttTextEntryRead = function ()
+        {
+            var input = utttTextEntryInput();
+            var state = (document.activeElement === input ? '1' : '0')
+                      + (utttTextEntrySubmitted ? '1' : '0')
+                      + input.value;
+            utttTextEntrySubmitted = false;
+            return state;
+        };
+
+        // The hit test is here rather than in the game's own reaction to the tap because iOS
+        // only raises the keyboard for a `focus()` that a gesture is still running, and the
+        // game is a frame behind the gesture.
+        function utttTextEntryPick(e)
+        {
+            if (!utttTextEntryRect) return;
+            var input = utttTextEntryInput();
+            var r = utttTextEntryRect;
+            if (e.clientX >= r.x && e.clientX < r.x + r.w &&
+                e.clientY >= r.y && e.clientY < r.y + r.h)
+                input.focus();
+            else
+                input.blur();
+        }
+
+        // Capture, so the focus lands before the canvas's own handler cancels the touch. On both
+        // ends of the tap because iOS is picky about which one counts.
+        window.addEventListener('pointerdown', utttTextEntryPick, true);
+        window.addEventListener('pointerup', utttTextEntryPick, true);
+
+        document.getElementById('uttt-text-entry-form').addEventListener('submit', function (e)
+        {
+            e.preventDefault();
+            utttTextEntrySubmitted = true;
+            utttTextEntryInput().blur();
+        });
+
+        // The game's keyboard handling cancels every `keypress` that reaches the window, which
+        // would keep the field from getting any text. The game reads the field itself, so its
+        // keys stop here. Escape still goes through, since that's how the panel closes.
+        ['keydown', 'keypress', 'keyup'].forEach(function (type)
+        {
+            utttTextEntryInput().addEventListener(type, function (e)
+            {
+                if (e.key !== 'Escape') e.stopPropagation();
+            });
+        });
+
+        // The host drives `Game.IsActive` off the window's focus and blur events and the page's
+        // visibility, and Apos.Input gates every condition on it, so an inactive game can't
+        // report a press. The pointer position isn't gated, which is why this shows up as taps
+        // that only ever hover instead of as input dying outright.
+        //
+        // In an iframe that state sticks: coming back to a backgrounded itch.io page fires no
+        // focus event on the frame, and the host's visibility check asks `document.hasFocus()`,
+        // which the frame answers no. A pointer arriving is proof the player is on the game
+        // whatever the frame thinks, so the missing focus is synthesized. The host only listens
+        // for the event, so dispatching one is enough.
+        //
+        // Mirrors the host's own flag rather than asking the browser, using the same three
+        // listeners it does.
+        var utttActive = false;
+        window.addEventListener('focus', function () { utttActive = true; });
+        window.addEventListener('blur', function () { utttActive = false; });
+        document.addEventListener('visibilitychange', function ()
+        {
+            utttActive = !document.hidden && document.hasFocus();
+        });
+
+        /// force: dispatch even when the game already reads active. For the rare transitions,
+        /// where a redundant activation is cheaper than staying wrong.
+        function utttEnsureActive(force)
+        {
+            if (document.visibilityState === 'hidden') return;
+            if (utttActive && !force) return;
+            window.dispatchEvent(new Event('focus'));
+        }
+
+        // Deferred, so this lands after the host's own listener for the same event has had its
+        // say.
+        function utttEnsureActiveLater()
+        {
+            setTimeout(function () { utttEnsureActive(true); }, 0);
+        }
+
+        document.addEventListener('visibilitychange', function ()
+        {
+            if (document.visibilityState === 'visible') utttEnsureActiveLater();
+        });
+        window.addEventListener('pageshow', utttEnsureActiveLater);
+        // Entering or leaving fullscreen moves focus without telling the frame about it.
+        document.addEventListener('fullscreenchange', utttEnsureActiveLater);
+        document.addEventListener('webkitfullscreenchange', utttEnsureActiveLater);
+        // Capture, so the game is active before the canvas's own handler queues the contact.
+        // Not forced, so an ordinary tap doesn't raise an activation every time.
+        window.addEventListener('touchstart', function () { utttEnsureActive(false); }, true);
+        window.addEventListener('mousedown', function () { utttEnsureActive(false); }, true);
+
+        window.addEventListener('keydown', function (e)
+        {
+            // Not while the code field has the keyboard. An arrow key is how you move the caret
+            // there.
+            if (document.activeElement === utttTextEntryInput()) return;
+            // Keeps the arrows and space from scrolling the outer page when the game is
+            // embedded in one, like on itch.io.
+            if ([' ', 'ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].indexOf(e.key) > -1)
+                e.preventDefault();
+        });
+
+        // Same for the wheel.
+        window.addEventListener('wheel', function (e) { e.preventDefault(); }, { passive: false });
+    </script>
+
+    <script type="module">
+        const loading = document.getElementById('loading');
+        const errorScreen = document.getElementById('error');
+        const errorMessage = document.getElementById('error-message');
+
+        function showError(message)
+        {
+            loading.remove();
+            errorMessage.textContent = message;
+            errorScreen.hidden = false;
+        }
+
+        try
+        {
+            const { start } = await import('./_monogame/monogame-web-host.js');
+            start({
+                root: document.getElementById('monogame-host'),
+                canvas: document.getElementById('canvas'),
+                onFirstFrame: () =>
+                {
+                    loading.style.opacity = '0';
+                    setTimeout(() => loading.remove(), 300);
+                },
+                onError: ({ stage, code, message }) => showError(`${stage}: ${code} - ${message}`)
+            });
+        }
+        catch (error)
+        {
+            showError(error instanceof Error ? error.message : 'Ultimate Tic-Tac-Toe could not start.');
+        }
+    </script>
+</body>
+</html>
