@@ -62,14 +62,16 @@ chmod +x "$CONTENTS/MacOS/UltimateTicTacToe" \
 # The inner set -e matters: without it a failing codesign leaves the loop's exit
 # status to whichever file happened to come last, and a silently unsigned bundle
 # is one that dies on launch with nothing in the build log to explain why.
-# --timestamp=none because an ad-hoc signature has no use for a secure timestamp,
-# and asking Apple's server for one fails the build whenever the runner's clock
-# drifts from it.
 find "$CONTENTS/MacOS" -mindepth 2 -type f -exec sh -c '
     set -e
     for f do
         case $(file -b "$f") in
-            *Mach-O*) codesign --force --sign - --timestamp=none "$f" ;;
+            # Replacing a signature in place checks its old timestamp, and some runtime
+            # dylibs carry one codesign rejects. Removing it first skips that check.
+            *Mach-O*)
+                codesign --remove-signature "$f"
+                codesign --sign - "$f"
+                ;;
         esac
     done
 ' sh {} +
